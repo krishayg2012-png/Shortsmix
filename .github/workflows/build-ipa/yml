@@ -1,1 +1,48 @@
+name: Build ShortsMix IPA (unsigned)
 
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        working-directory: ShortsMix-2.0-NoMac/ShortsMix-2.0/App/ShortsMix
+        run: xcodegen generate
+
+      - name: Build
+        working-directory: ShortsMix-2.0-NoMac/ShortsMix-2.0/App/ShortsMix
+        run: |
+          set -o pipefail
+          xcodebuild -project ShortsMix.xcodeproj -scheme ShortsMix -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tee build.log
+
+      - name: Package IPA
+        working-directory: ShortsMix-2.0-NoMac/ShortsMix-2.0/App/ShortsMix
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ShortsMix.app Payload/
+          zip -qry ShortsMix-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShortsMix-unsigned-ipa
+          path: ShortsMix-2.0-NoMac/ShortsMix-2.0/App/ShortsMix/ShortsMix-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: ShortsMix-2.0-NoMac/ShortsMix-2.0/App/ShortsMix/build.log
